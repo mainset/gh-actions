@@ -11,31 +11,22 @@ import { appendFileSync } from 'node:fs';
 const escapeData = (value) =>
   value.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
-const command = (name, data) => {
-  process.stdout.write(`::${name}::${escapeData(data)}\n`);
-};
-
 // The shortest line of a multi-line value that is masked on its own: a line
 // of one or two characters (a lone `}`) carries nothing worth hiding, and
 // masking it would blank that character everywhere in the log.
 const MIN_MASKED_LINE = 3;
 
-// Masks a value in everything the job logs from now on: the whole value, and
-// each line of a multi-line one (the log is matched line by line).
-function mask(value) {
+// What to mask for a value: the whole value, and each line of a multi-line
+// one (the log is matched line by line, and a lone CR ends a line there too).
+function masksOf(value) {
   if (value === '') {
-    return;
+    return [];
   }
 
-  command('add-mask', value);
-  const lines = value.split(/\r?\n/v);
-  if (lines.length > 1) {
-    for (const line of lines) {
-      if (line.length >= MIN_MASKED_LINE) {
-        command('add-mask', line);
-      }
-    }
-  }
+  const lines = value.split(/\r\n|\r|\n/v);
+  return lines.length > 1
+    ? [value, ...lines.filter((line) => line.length >= MIN_MASKED_LINE)]
+    : [value];
 }
 
 // `NAME<<delimiter` … `delimiter`, as the runner reads GITHUB_ENV,
@@ -50,30 +41,33 @@ function keyValue(name, value) {
   return `${name}<<${delimiter}\n${value}\n${delimiter}\n`;
 }
 
-// Appends to the file the runner gave in `variable` (GITHUB_ENV, …).
-function appendTo(variable, name, value) {
-  const file = process.env[variable];
-  if (!file) {
-    throw new Error(`${variable} isn't set: run this as a GitHub Actions step`);
-  }
+// The runner's commands, for the job that `env` describes; `write` is its
+// stdout.
+function createWorkflowCommands({ env, write }) {
+  const command = (name, data) => write(`::${name}::${escapeData(data)}\n`);
 
-  appendFileSync(file, keyValue(name, value), { encoding: 'utf8' });
+  // Appends to the file the runner gave in `variable` (GITHUB_ENV, …).
+  const appendTo = (variable) => (name, value) => {
+    const file = env[variable];
+    if (!file) {
+      throw new Error(
+        `${variable} isn't set: run this as a GitHub Actions step`,
+      );
+    }
+
+    appendFileSync(file, keyValue(name, value), { encoding: 'utf8' });
+  };
+
+  return {
+    // Masks a value in everything the job logs from now on.
+    mask: (value) =>
+      masksOf(value).forEach((text) => command('add-mask', text)),
+    error: (message) => command('error', message),
+    info: (message) => write(`${message}\n`),
+    setOutput: appendTo('GITHUB_OUTPUT'),
+    saveState: appendTo('GITHUB_STATE'),
+    exportVariable: appendTo('GITHUB_ENV'),
+  };
 }
 
-const setOutput = (name, value) => appendTo('GITHUB_OUTPUT', name, value);
-const saveState = (name, value) => appendTo('GITHUB_STATE', name, value);
-const exportVariable = (name, value) => appendTo('GITHUB_ENV', name, value);
-
-const error = (message) => command('error', message);
-const info = (message) => process.stdout.write(`${message}\n`);
-
-export {
-  error,
-  escapeData,
-  exportVariable,
-  info,
-  keyValue,
-  mask,
-  saveState,
-  setOutput,
-};
+export { createWorkflowCommands, escapeData, keyValue, masksOf };
