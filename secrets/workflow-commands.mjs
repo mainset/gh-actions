@@ -63,8 +63,15 @@ function createWorkflowCommands({ env, write }) {
     mask: (value) =>
       masksOf(value).forEach((text) => command('add-mask', text)),
     error: (message) => command('error', message),
+    warning: (message) => command('warning', message),
     info: (message) => write(`${message}\n`),
     setOutput: appendTo('GITHUB_OUTPUT'),
+    // Markdown, on the run's own page. A runner may have none.
+    summary(markdown) {
+      if (env.GITHUB_STEP_SUMMARY) {
+        appendFileSync(env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+      }
+    },
     saveState: appendTo('GITHUB_STATE'),
     exportVariable: appendTo('GITHUB_ENV'),
   };

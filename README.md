@@ -2,9 +2,10 @@
 
 mainset's GitHub Actions. Each folder is one action:
 
-| Action                       | What it does                                                    |
-| ---------------------------- | --------------------------------------------------------------- |
-| [secrets](secrets/README.md) | Fetches an msSecrets group into a job with the job's OIDC token |
+| Action                       | What it does                                                        |
+| ---------------------------- | ------------------------------------------------------------------- |
+| [deploy](deploy/README.md)   | Builds an app and deploys it to msHosting with the job's OIDC token |
+| [secrets](secrets/README.md) | Fetches an msSecrets group into a job with the job's OIDC token     |
 
 ```yaml
 - uses: mainset/gh-actions/secrets@v1

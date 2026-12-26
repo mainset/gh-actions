@@ -1,0 +1,53 @@
+name: mainset deploy
+description: Build an image, push it to msHosting's registry and deploy it with the job's OIDC token - nothing stored in GitHub
+author: mainset
+
+branding:
+  icon: upload-cloud
+  color: purple
+
+inputs:
+  app-id:
+    description: The app's id (hap_...), from the console
+    required: true
+  context:
+    description: The folder to build, from the repository's root. Default - the root
+    required: false
+  dockerfile:
+    description: Its Dockerfile, from the repository's root. Default - the one in the context; without one, an app in Node.js, Bun, Deno, Python, Go, Rust, Java, .NET, Ruby, Elixir or PHP is built as its own files say
+    required: false
+  build-args:
+    description: Arguments of the build, a NAME=value on each line. Never a secret - they can be read from the image
+    required: false
+  platforms:
+    description: What to build for, e.g. linux/arm64. Default - what msHosting's servers run
+    required: false
+  site-dir:
+    description: A folder with a built static site, from the repository's root - deployed as it is, in place of a build
+    required: false
+  deploy-to:
+    description: 'The environment to deploy to, as the console names it, e.g. production. Without it, the release is only published'
+    required: false
+  preview:
+    description: 'true in a job on pull_request - deploys to a copy of the app for this pull request, and removes it when that is closed. In place of deploy-to'
+    required: false
+  api-url:
+    description: msHosting's API
+    required: false
+    default: https://api.mainset.io
+
+outputs:
+  image:
+    description: The image, pinned by its digest
+  release-id:
+    description: The release's id
+  deploy-id:
+    description: The deploy's id, when something was deployed
+  url:
+    description: The address of the environment, or of the pull request's preview, when it has one of its own
+
+runs:
+  using: node24
+  main: index.mjs
+  post: post.mjs
+  post-if: always()
