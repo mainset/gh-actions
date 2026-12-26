@@ -20,7 +20,7 @@ inputs:
     description: Arguments of the build, a NAME=value on each line. Never a secret - they can be read from the image
     required: false
   platforms:
-    description: What to build for, e.g. linux/arm64. Default - what msHosting's servers run
+    description: What to build for, e.g. linux/amd64. Default - what msHosting's servers run
     required: false
   site-dir:
     description: A folder with a built static site, from the repository's root - deployed as it is, in place of a build
