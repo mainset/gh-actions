@@ -15,11 +15,16 @@ mainset's GitHub Actions. Each folder is one action:
 
 ## Versions
 
-`v1` is the latest `v1.x.y` release, and moves with each one. A change that breaks any action's
-callers is `v2` for all of them.
+`v1` is the latest `v1.x.y` release of the actions, and moves with each one. A change that breaks any
+action's callers is `v2` for all of them.
 
 The tag can be moved. To run exactly the code you've read, pin the commit instead:
 `uses: mainset/gh-actions/secrets@<commit sha> # v1.0.0`.
+
+## Pipelines
+
+mainset's own repositories share their CI pipelines from here too: [.github/workflows](.github/workflows/README.md).
+They have tags of their own, `pipelines-v1`, and aren't a part of the actions' releases.
 
 ## Security
 

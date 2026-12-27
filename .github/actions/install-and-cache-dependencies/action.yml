@@ -1,0 +1,45 @@
+name: Install and cache dependencies
+description: Set up Node.js and pnpm, and install the repository's dependencies
+
+inputs:
+  install-command:
+    description: 'Command that installs the dependencies'
+    required: false
+    default: 'pnpm install --frozen-lockfile'
+
+runs:
+  using: 'composite'
+  steps:
+    # NOTE: the lowest Node the root package.json `engines` allows, the same one
+    # used locally: `>=26.15.1` → 26.15.1
+    - name: Read the Node.js version
+      id: versions
+      run: echo "node=$(node -p "require('./package.json').engines.node.replace(/^[^0-9]+/, '')")" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ steps.versions.outputs.node }}
+
+    # NOTE: the exact pnpm of the root package.json `packageManager`, installed
+    # with npm: Node 26 has no corepack
+    - name: Install pnpm
+      run: |
+        npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+        pnpm config set store-dir .pnpm-store
+      shell: bash
+
+    # Restores the pnpm store, and saves it at the end of the job when the
+    # lockfile changed
+    - name: Cache the pnpm store
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .pnpm-store
+        key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-store-
+
+    - name: Install dependencies
+      run: ${{ inputs.install-command }}
+      shell: bash

@@ -1,0 +1,120 @@
+name: Check pull request
+
+# NOTE: called by mainset's repositories, see README.md next to this file. The
+# commands come from the caller's own workflow file, which can run anything anyway.
+on:
+  workflow_call:
+    inputs:
+      install-command:
+        description: 'Installs the dependencies'
+        type: string
+        default: 'pnpm install --frozen-lockfile'
+      build-command:
+        description: 'Builds what the checks need, e.g. the packages'
+        type: string
+        default: ''
+      typecheck-command:
+        description: 'Checks the types'
+        type: string
+        default: ''
+      services-command:
+        description: 'Starts what the integration tests need, e.g. a database'
+        type: string
+        default: ''
+      coverage-command:
+        description: 'Checks the coverage of the files a branch changed. Not run on main'
+        type: string
+        default: ''
+      e2e-command:
+        description: 'Runs the e2e tests'
+        type: string
+        default: ''
+      build-apps-command:
+        description: 'Builds the apps with what was checked, e.g. the templates or the static docs'
+        type: string
+        default: ''
+      only-changed:
+        description: 'On a pull request, lints and tests only what it changed. Needs @mainset/cli 0.9.0'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      # Added to `lint` and `test`; nothing there checks everything. Always so on
+      # `main`: it catches what a pull request's shorter run can't see.
+      # NOTE: on a pull request, GitHub checks out its merge into the base branch:
+      # HEAD^1 is that branch.
+      CHANGED_ONLY: ${{ inputs.only-changed && github.event_name == 'pull_request' && '--changed HEAD^1' || '' }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # NOTE: all of the history: `HEAD^1` above needs the last commit's
+          # parents, and `coverage-command` compares with origin/main
+          fetch-depth: 0
+
+      # NOTE: `$/` is this repository at this file's own commit. `./` would be the
+      # caller's repository
+      - name: Install dependencies
+        uses: $/.github/actions/install-and-cache-dependencies
+        with:
+          install-command: ${{ inputs.install-command }}
+
+      - name: Build
+        if: inputs.build-command != ''
+        run: ${{ inputs.build-command }}
+
+      - name: Lint
+        run: pnpm run lint $CHANGED_ONLY
+
+      - name: Check types
+        if: inputs.typecheck-command != ''
+        run: ${{ inputs.typecheck-command }}
+
+      - name: Start services
+        if: inputs.services-command != ''
+        run: ${{ inputs.services-command }}
+
+      - name: Test
+        run: pnpm run test --coverage $CHANGED_ONLY
+
+      - name: Upload the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 14
+
+      # NOTE: not on main: there is nothing to compare it with
+      - name: Check the coverage of the changed files
+        if: inputs.coverage-command != '' && github.ref != 'refs/heads/main'
+        run: ${{ inputs.coverage-command }}
+
+      - name: Test e2e
+        if: inputs.e2e-command != ''
+        run: ${{ inputs.e2e-command }}
+
+      - name: Upload the e2e report
+        if: failure() && inputs.e2e-command != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            **/e2e/playwright-report
+            **/e2e/test-results
+            !**/node_modules
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build the apps
+        if: inputs.build-apps-command != ''
+        run: ${{ inputs.build-apps-command }}
